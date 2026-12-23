@@ -153,6 +153,12 @@ a { color: inherit; text-decoration: none; }
 
 .bb-section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .bb-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.bb-fold { display: inline-flex; align-items: baseline; gap: 10px; background: none; border: 0; padding: 0; margin: 0;
+  font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.bb-fold:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+.bb-fold__chev { width: 14px; height: 14px; flex: none; align-self: center; transition: transform 0.15s; }
+.bb-fold[aria-expanded="false"] .bb-fold__chev { transform: rotate(-90deg); }
+.bb-fold__count { font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 600; color: var(--text-muted); }
 .bb-cols { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 22px; }
 
 /* ---- Captain's Call: one card at a time, dealt off a visible stack ---- */
@@ -377,12 +383,16 @@ a { color: inherit; text-decoration: none; }
 
     <section class="bb-section">
       <div class="bb-section__head">
-        <span class="fm-sign fm-sign--eyebrow">
-          <svg class="fm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></svg>
-          Recently Landed
-        </span>
+        <button type="button" class="bb-fold" id="bb-landed-toggle" aria-expanded="true" aria-controls="bb-landed-card">
+          <span class="fm-sign fm-sign--eyebrow">
+            <svg class="fm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></svg>
+            Recently Landed
+          </span>
+          <span class="bb-fold__count" id="bb-landed-count"></span>
+          <svg class="fm-ico bb-fold__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
       </div>
-      <div class="fm-card"><div class="bb-rows" id="bb-landed"></div></div>
+      <div class="fm-card" id="bb-landed-card"><div class="bb-rows" id="bb-landed"></div></div>
     </section>
   </div>
 
@@ -662,6 +672,15 @@ __FM_BEARINGS_BOARD_DATA__
 
   /* Landed */
   var ld = document.getElementById("bb-landed");
+  var ldToggle = document.getElementById("bb-landed-toggle");
+  var ldCard = document.getElementById("bb-landed-card");
+  document.getElementById("bb-landed-count").textContent = "(" + data.landed.length + ")";
+  ldToggle.setAttribute("aria-expanded", "true");
+  ldToggle.addEventListener("click", function () {
+    var open = ldToggle.getAttribute("aria-expanded") !== "true";
+    ldToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    ldCard.hidden = !open;
+  });
   if (!data.landed.length) ld.appendChild(el("div", "bb-empty", "No recent completions are in the current baseline."));
   data.landed.forEach(function (t) {
     var row = el("div", "bb-row");

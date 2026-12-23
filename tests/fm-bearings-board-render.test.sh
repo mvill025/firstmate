@@ -95,11 +95,11 @@ require_listener_reached_poll() {  # <home>
 # Build the board from <underway-json> plus <charted-json> and return what the
 # renderer produced.
 render_board() {  # <home> <underway-json> <charted-json> [charted_more] [charted_warning_more] [calls-json]
-  local home=$1 underway=$2 charted=$3 more=${4:-0} warning_more=${5:-0} data="$1/payload.json"
+  local home=$1 underway=$2 charted=$3 more=${4:-0} warning_more=${5:-0} data="$1/payload.json" landed=${LANDED_JSON:-[]}
   jq -n --argjson underway "$underway" --argjson charted "$charted" \
-    --argjson more "$more" --argjson warning_more "$warning_more" --argjson calls "${6:-[]}" '{
+    --argjson more "$more" --argjson warning_more "$warning_more" --argjson calls "${6:-[]}" --argjson landed "$landed" '{
     schema:"fm-bearings-board.v1", home:"render-home", generated:"2026-08-26T00:00Z",
-    prs_live:false, captains_call:$calls, underway:$underway, landed:[],
+    prs_live:false, captains_call:$calls, underway:$underway, landed:$landed,
     charted:$charted, charted_more:$more, charted_warning_more:$warning_more}' > "$data"
   PATH="$home/fakebin:$PATH" FM_HOME="$home" \
     FM_STATE_OVERRIDE="$home/state" FM_DATA_OVERRIDE="$home/data" \
@@ -365,6 +365,23 @@ test_a_long_charted_row_wraps_instead_of_clipping_in_a_browser() {
   pass "a long charted row wraps its full text at phone and desktop widths in a browser"
 }
 
+test_the_recently_landed_section_collapses_and_expands_from_its_header() {
+  local home out
+  home=$(make_home landed-fold)
+  out=$(LANDED_JSON='[
+    {"id":"l1","repo":"sample","what":"First landed change","owner":"worker","pr_url":"https://github.com/o/r/pull/1"},
+    {"id":"l2","repo":"sample","what":"Second landed change","owner":"worker"}
+  ]' render_board "$home" '[]' '[]')
+  printf '%s' "$out" | jq -e '.error == ""
+    and .landed.rows == 2 and .landed.count == "(2)"
+    and .landed.expanded == "true" and .landed.hidden == false
+    and .landed.afterClick == {expanded:"false", hidden:true}
+    and .landed.afterSecondClick == {expanded:"true", hidden:false}' >/dev/null \
+    || fail "the Recently Landed header did not toggle its rows with a visible count: $out"
+  pass "the Recently Landed header collapses and re-expands its rows and keeps the count"
+}
+
+test_the_recently_landed_section_collapses_and_expands_from_its_header
 test_a_long_charted_row_renders_its_full_title_and_reason
 test_a_long_charted_row_wraps_instead_of_clipping_in_a_browser
 test_an_underway_row_leads_with_the_task_name_and_keeps_its_run_status

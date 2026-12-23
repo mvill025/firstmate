@@ -5,7 +5,8 @@
 // Usage: node board-render-harness.mjs <built-board.html>
 // Prints one JSON document:
 //   { stats:[{n,label}], captains_call:[text], underway:[{title,sub,badges}],
-//     charted:[{title,sub,badges,pickable}], empty, more, error }
+//     charted:[{title,sub,badges,pickable}], empty, more, error,
+//     landed:{count,expanded,hidden,afterClick:{expanded,hidden},afterSecondClick:{...}} }
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(process.argv[2], "utf8");
@@ -16,6 +17,7 @@ class Node {
     this.className = "";
     this.children = [];
     this.attributes = {};
+    this.listeners = {};
     this._text = "";
     this.hidden = false;
     this.disabled = false;
@@ -44,7 +46,9 @@ class Node {
   set textContent(v) { this._text = String(v); this.children = []; }
   appendChild(n) { n.parentNode = this; this.children.push(n); return n; }
   setAttribute(k, v) { this.attributes[k] = v; }
-  addEventListener() {}
+  getAttribute(k) { return this.attributes[k] ?? null; }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  click() { for (const fn of this.listeners.click || []) fn({ target: this }); }
   querySelectorAll(sel) {
     const want = sel.replace(/^\./, "").replace(/:checked$/, "");
     const checkedOnly = sel.endsWith(":checked");
@@ -132,5 +136,19 @@ const errorText = [...byId.entries()]
 const empty = ch.children.filter((c) => c.className.includes("bb-empty")).map((c) => c.textContent);
 const more = ch.children.filter((c) => c.className.includes("bb-morechip")).map((c) => c.textContent);
 
+// The Recently Landed fold: report its state, then click its toggle twice.
+const ldToggle = byId.get("bb-landed-toggle") || new Node("div");
+const ldCard = byId.get("bb-landed-card") || new Node("div");
+const foldState = () => ({ expanded: ldToggle.getAttribute("aria-expanded"), hidden: ldCard.hidden });
+const landedFold = {
+  count: (byId.get("bb-landed-count") || new Node("div")).textContent,
+  rows: (byId.get("bb-landed") || new Node("div")).children.length,
+  ...foldState(),
+};
+ldToggle.click();
+landedFold.afterClick = foldState();
+ldToggle.click();
+landedFold.afterSecondClick = foldState();
+
 process.stdout.write(
-  JSON.stringify({ stats, captains_call, underway, charted, empty, more, error: errorText }) + "\n");
+  JSON.stringify({ stats, captains_call, underway, charted, empty, more, error: errorText, landed: landedFold }) + "\n");
